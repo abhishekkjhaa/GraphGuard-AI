@@ -1,0 +1,55 @@
+# Dataset inputs and generated data (synthetic data can still be large/restricted).
+/data/
+
+# Trained models and experiment outputs are reproducible local artifacts.
+/models/
+/outputs/
+/artifacts/
+
+# Python environments, caches, bytecode and test/build output.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Local configuration and credentials.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+service-account*.json
+secrets.*
+
+# Editor and operating-system files.
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+
+# Common generated or heavyweight model/data files, even outside ignored roots.
+*.parquet
+*.pkl
+*.pickle
+*.joblib
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.graphml
+*.tgz
+*.tar.gz
+*.zip

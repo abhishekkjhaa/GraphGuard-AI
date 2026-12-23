@@ -1,0 +1,5 @@
+# CPU development and benchmark dependencies.
+joblib>=1.3,<2
+networkx>=3.2,<4
+numpy>=1.24,<3
+scikit-learn>=1.4,<2
