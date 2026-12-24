@@ -34,6 +34,7 @@ from src.graph.train_amlsim_graphsage import (
 
 DEFAULT_DATA_ROOT = Path("/kaggle/input/datasets/abhishekk019/graphguard-amlsim-v2-safe")
 DEFAULT_OUTPUT_DIR = Path("/kaggle/working/graphguard_amlsim_v2_self_vs_graphsage_seed2027")
+BASELINE_EXPERIMENT_NAME = "amlsim_v2_self_only_mlp_vs_directional_graphsage"
 SEED = 2027
 GRAPH_HIDDEN_CHANNELS = 16
 MLP_HIDDEN_CHANNELS = 48
@@ -80,10 +81,11 @@ def run_mlp_training(
     *, manifest_path: Path, schema_path: Path, features_path: Path,
     labels_path: Path, output_dir: Path, epochs: int = MAX_EPOCHS,
     patience: int = PATIENCE, seed: int = SEED, device_name: str = "cuda",
+    max_epoch_budget: int = MAX_EPOCHS,
 ) -> dict[str, Any]:
     """Fit the MLP under the same split, normalization, loss, and selection policy as GraphSAGE."""
-    if not 1 <= epochs <= MAX_EPOCHS:
-        raise ValueError(f"epochs must be between 1 and {MAX_EPOCHS}")
+    if max_epoch_budget < 1 or not 1 <= epochs <= max_epoch_budget:
+        raise ValueError(f"epochs must be between 1 and the configured budget {max_epoch_budget}")
     if patience < 1:
         raise ValueError("patience must be positive")
     if output_dir.exists():
@@ -124,7 +126,8 @@ def run_mlp_training(
         "hidden_channels": MLP_HIDDEN_CHANNELS,
         "parameter_count": parameter_count,
         "dropout": DROPOUT, "learning_rate": LEARNING_RATE, "weight_decay": WEIGHT_DECAY,
-        "epochs": epochs, "patience": patience, "class_weight": CLASS_WEIGHT,
+        "epochs": epochs, "epoch_budget_limit": max_epoch_budget,
+        "patience": patience, "class_weight": CLASS_WEIGHT,
         "training_positive_weight": positive_weight, "seed": seed,
         "feature_count": len(feature_names), "feature_names": feature_names,
         "split_seed": split_seed, "split_assignments_sha256": split_digest,
@@ -212,11 +215,14 @@ def run_mlp_training(
 def run_comparison(
     *, data_root: Path = DEFAULT_DATA_ROOT, output_dir: Path = DEFAULT_OUTPUT_DIR,
     epochs: int = MAX_EPOCHS, patience: int = PATIENCE, seed: int = SEED,
-    device_name: str = "cuda",
+    device_name: str = "cuda", max_epoch_budget: int = MAX_EPOCHS,
+    experiment_name: str = BASELINE_EXPERIMENT_NAME,
 ) -> dict[str, Any]:
     """Run both validation-only arms and write a side-by-side summary."""
-    if not 1 <= epochs <= MAX_EPOCHS:
-        raise ValueError(f"epochs must be between 1 and {MAX_EPOCHS}")
+    if max_epoch_budget < 1 or not 1 <= epochs <= max_epoch_budget:
+        raise ValueError(f"epochs must be between 1 and the configured budget {max_epoch_budget}")
+    if not experiment_name.strip():
+        raise ValueError("experiment_name must be non-empty")
     if patience < 1:
         raise ValueError("patience must be positive")
     manifest = data_root / "split_manifest_kaggle.json"
@@ -235,6 +241,7 @@ def run_comparison(
             manifest_path=manifest, schema_path=schema, features_path=features,
             labels_path=labels, output_dir=output_dir / "self_only_mlp",
             epochs=epochs, patience=patience, seed=seed, device_name=device_name,
+            max_epoch_budget=max_epoch_budget,
         )
         sage_result = run_graphsage_training(
             manifest_path=manifest, schema_path=schema, features_path=features,
@@ -266,7 +273,7 @@ def run_comparison(
                 "false_positive_rate": metric["false_positive_rate"], "threshold": metric["threshold"],
             })
         comparison = {
-            "experiment": "amlsim_v2_self_only_mlp_vs_directional_graphsage",
+            "experiment": experiment_name,
             "protocol_changed": False, "primary_metric": "validation PR-AUC / average precision",
             "declared_graphsage_gain_criterion": {"minimum_absolute_pr_auc_gain": 0.02,
                                                     "maximum_acceptable_roc_auc_drop": 0.02},
@@ -277,6 +284,7 @@ def run_comparison(
                                 "training_positive_weight": mlp_result["config"]["training_positive_weight"],
                                 "dropout": DROPOUT, "learning_rate": LEARNING_RATE,
                                 "weight_decay": WEIGHT_DECAY, "epochs_max": epochs, "patience": patience,
+                                "epoch_budget_limit": max_epoch_budget,
                                 "test_split_membership_accessed": False, "test_labels_parsed": False},
             "results": rows,
             "delta_graphsage_minus_mlp": {
