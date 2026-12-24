@@ -53,3 +53,9 @@ desktop.ini
 *.tgz
 *.tar.gz
 *.zip
+
+# Imported and generated AMLSim 60-epoch sensitivity artifacts.
+/reports/amlsim_v2_self_vs_graphsage_epoch_budget_sensitivity_seed2027/
+
+# Imported and generated AMLSim 90-epoch MLP convergence artifacts.
+/reports/amlsim_v2_self_only_mlp_convergence_90_seed2027/
