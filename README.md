@@ -9,7 +9,7 @@ GraphGuard AI is an AML research workbench for two separate synthetic datasets: 
 - **AMLSim benchmark v1:** retained as an earlier benchmark and audit artifact.
 - **AMLSim benchmark v2:** a deterministic stratified 60/20/20 static transductive account-node benchmark, with 19 primary features and four repetition-related experimental features stored separately. The primary split uses seed 2027.
 - **CPU baselines:** Logistic Regression and Random Forest have been trained using training labels only, with model and threshold selection on validation data. The code scans label rows to identify account IDs but does not parse or use test target values; no test metrics are reported. See the [validation report](reports/amlsim_v2_cpu_baseline_validation.md) and [training protocol](docs/amlsim_v2_cpu_training_protocol.md).
-- **Not implemented yet:** GNN training, FastAPI backend, and React frontend. No AMLSim cloud training has been run. Future GPU training must use free Kaggle Notebooks or the free Colab tier only.
+- **GraphSAGE:** a two-layer directed PyTorch Geometric training pipeline, safe train/validation-only Kaggle bundle builder, notebook preflight, and CPU smoke tests are implemented. The full AMLSim experiment has not been run. FastAPI and React are not implemented. Future GPU training must use free Kaggle Notebooks or the free Colab tier only.
 
 The AMLSim `isFraud` label is provisional and its generator semantics have unresolved questions. Validation performance is exploratory synthetic-benchmark performance, not real-world AML evidence. Review the [label semantics](docs/amlsim-label-semantics.md), [prediction task specification](docs/amlsim_prediction_task_specification.md), and [benchmark v2 protocol](docs/amlsim_benchmark_v2_protocol.md) before extending experiments.
 
@@ -32,6 +32,8 @@ models/                local fitted pipelines and run metadata (ignored by Git)
 
 The AMLSim CPU baseline reads the 19 v2 primary features. It excludes `fraudStep` and the four experimental repetition features. Preprocessing is fitted on training rows; validation is used for candidate and threshold selection. The community-held-out v2 split is a separate stress test and is not edge-disjoint. See the [v2 benchmark protocol](docs/amlsim_benchmark_v2_protocol.md) for the exact boundaries.
 
+The first GNN pipeline uses the same v2 primary features/split and a directed transaction multigraph. It keeps repeated transactions, aggregates inbound and outbound neighborhoods separately, and trains transductively without test labels. See the [GraphSAGE protocol](docs/amlsim_graphsage_training_protocol.md) and [Kaggle setup](docs/kaggle_graphsage_setup.md). The full training experiment remains pending.
+
 ## Setup
 
 Use Python 3.10 or newer. Install CPU dependencies in an isolated environment:
@@ -41,6 +43,8 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
+
+For the GraphSAGE model and its CPU tests, use the pinned optional pair in `requirements-gnn.txt`. Review the [GraphSAGE runtime instructions](docs/amlsim_graphsage_training_protocol.md) for CPU-wheel setup and Kaggle installation; preserve Kaggle's CUDA-enabled PyTorch build.
 
 The data files are not installed or downloaded by these commands. Place or prepare the project-authorized local data separately and preserve the existing SynthAML and AMLSim files.
 
