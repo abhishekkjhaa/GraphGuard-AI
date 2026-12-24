@@ -21,6 +21,7 @@ from src.graph.compare_amlsim_self_only_vs_graphsage import (
 EXPERIMENT_NAME = "amlsim_v2_self_only_mlp_convergence_90"
 REFERENCE_EXPERIMENT = "amlsim_v2_mlp_vs_graphsage_epoch_budget_sensitivity_60"
 SEED = 2027
+SPLIT_SEED = 2027
 MAX_EPOCHS = 90
 PATIENCE = 10
 DEFAULT_OUTPUT_DIR = Path(
@@ -34,6 +35,7 @@ REFERENCE_MLP_METRICS = {
     "roc_auc": 0.8699027692457595,
     "f1": 0.5894134477825465,
     "selected_epoch": 60,
+    "threshold": 0.6641968488693237,
 }
 TARGETS = {
     "minimum_validation_pr_auc": 0.6441,
@@ -73,7 +75,7 @@ def _preflight(data_root: Path) -> dict[str, Any]:
         raise FileNotFoundError("Missing safe-bundle files: " + ", ".join(missing))
 
     train_ids, validation_ids, split_seed, split_digest = load_allowed_split_ids(manifest_path)
-    if split_seed != SEED or split_digest != REFERENCE_SPLIT_SHA256:
+    if split_seed != SPLIT_SEED or split_digest != REFERENCE_SPLIT_SHA256:
         raise ValueError("Safe-bundle split does not match the 60-epoch reference")
     node_ids, feature_names, _ = load_primary_features(schema_path, features_path)
     if tuple(feature_names) != PRIMARY_FEATURES:
@@ -99,7 +101,7 @@ def _preflight(data_root: Path) -> dict[str, Any]:
     }
 
 
-def _summarize(output_dir: Path, training_result: dict[str, Any], preflight: dict[str, Any]) -> dict[str, Any]:
+def _summarize(output_dir: Path, training_result: dict[str, Any], preflight: dict[str, Any], model_seed: int) -> dict[str, Any]:
     model_dir = output_dir / "self_only_mlp"
     with (model_dir / "training_log.jsonl").open("r", encoding="utf-8") as stream:
         curve = [json.loads(line) for line in stream if line.strip()]
@@ -124,9 +126,10 @@ def _summarize(output_dir: Path, training_result: dict[str, Any], preflight: dic
         "validation_f1": float(metrics["f1"]) >= TARGETS["minimum_validation_f1"],
     }
     summary = {
-        "experiment": EXPERIMENT_NAME,
+        "experiment": EXPERIMENT_NAME if model_seed == SEED else f"{EXPERIMENT_NAME}_seed{model_seed}",
         "reference_experiment": REFERENCE_EXPERIMENT,
-        "seed": SEED,
+        "seed": model_seed,
+        "split_seed": SPLIT_SEED,
         "maximum_epochs": MAX_EPOCHS,
         "patience": PATIENCE,
         "epochs_executed": len(curve),
@@ -155,18 +158,22 @@ def run_mlp_convergence_90(
     *, data_root: Path = DEFAULT_DATA_ROOT,
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     device_name: str = "cuda",
+    seed: int = SEED,
 ) -> dict[str, Any]:
     """Run the unchanged MLP trainer with a separate 90-epoch maximum."""
     data_root = Path(data_root)
     output_dir = Path(output_dir)
+    if seed < 0:
+        raise ValueError("seed must be non-negative")
     if output_dir.exists():
         raise FileExistsError(f"Refusing to overwrite existing experiment output: {output_dir}")
     preflight = _preflight(data_root)
     output_dir.mkdir(parents=True, exist_ok=False)
     _write_json(output_dir / "experiment_config.json", {
-        "experiment": EXPERIMENT_NAME,
+        "experiment": EXPERIMENT_NAME if seed == SEED else f"{EXPERIMENT_NAME}_seed{seed}",
         "reference_experiment": REFERENCE_EXPERIMENT,
-        "seed": SEED,
+        "seed": seed,
+        "split_seed": SPLIT_SEED,
         "maximum_epochs": MAX_EPOCHS,
         "patience": PATIENCE,
         "preflight": preflight,
@@ -185,10 +192,10 @@ def run_mlp_convergence_90(
         epochs=MAX_EPOCHS,
         max_epoch_budget=MAX_EPOCHS,
         patience=PATIENCE,
-        seed=SEED,
+        seed=seed,
         device_name=device_name,
     )
-    summary = _summarize(output_dir, result, preflight)
+    summary = _summarize(output_dir, result, preflight, seed)
     return {"training": result, "summary": summary}
 
 
@@ -197,8 +204,9 @@ def main() -> None:
     parser.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="cuda")
+    parser.add_argument("--seed", type=int, default=SEED)
     args = parser.parse_args()
-    result = run_mlp_convergence_90(data_root=args.data_root, output_dir=args.output_dir, device_name=args.device)
+    result = run_mlp_convergence_90(data_root=args.data_root, output_dir=args.output_dir, device_name=args.device, seed=args.seed)
     print(json.dumps(result["summary"], indent=2, sort_keys=True))
     print("Test split membership and test labels were not accessed.")
 

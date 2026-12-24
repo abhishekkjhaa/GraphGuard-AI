@@ -12,6 +12,23 @@ from src.graph import run_amlsim_mlp_convergence_90 as experiment
 
 
 class MLPConvergence90Tests(unittest.TestCase):
+    def test_reference_split_and_feature_hashes_are_fixed(self) -> None:
+        self.assertEqual(experiment.SEED, 2027)
+        self.assertEqual(experiment.SPLIT_SEED, 2027)
+        self.assertEqual(
+            experiment.REFERENCE_SPLIT_SHA256,
+            "4f5a806f52535303ae6c6d381bb348953c39dc559cafc4a7ab4f194135a346f2",
+        )
+        self.assertEqual(
+            experiment.REFERENCE_FEATURES_SHA256,
+            "d88bcd2afee7c46a925f5391f21b8dd97f6d29289a7af06110bf75c0b2e01efd",
+        )
+        self.assertEqual(
+            experiment.REFERENCE_TRAIN_VALIDATION_LABELS_SHA256,
+            "5dc1b7772dcb899ed81cbc7812be506dab699956b8ea419465894ddecd7146c4",
+        )
+        self.assertEqual(len(experiment.PRIMARY_FEATURES), 19)
+
     def _fixture(self, root: Path) -> tuple[Path, Path, Path, Path, str]:
         data = root / "safe_bundle"
         data.mkdir()
@@ -66,17 +83,20 @@ class MLPConvergence90Tests(unittest.TestCase):
                  })):
                 output = root / "mlp_convergence_90"
                 result = experiment.run_mlp_convergence_90(
-                    data_root=manifest.parent, output_dir=output, device_name="cpu"
+                    data_root=manifest.parent, output_dir=output, device_name="cpu", seed=42
                 )
 
             config = json.loads((output / "self_only_mlp" / "run_config.json").read_text())
             summary = result["summary"]
-            self.assertEqual(summary["experiment"], experiment.EXPERIMENT_NAME)
+            self.assertEqual(summary["experiment"], f"{experiment.EXPERIMENT_NAME}_seed42")
             self.assertEqual(summary["reference_experiment"], experiment.REFERENCE_EXPERIMENT)
             self.assertEqual(config["epochs"], 90)
             self.assertEqual(config["epoch_budget_limit"], 90)
             self.assertEqual(config["patience"], 10)
-            self.assertEqual(config["seed"], 2027)
+            self.assertEqual(config["seed"], 42)
+            self.assertEqual(config["split_seed"], 2027)
+            self.assertEqual(summary["seed"], 42)
+            self.assertEqual(summary["split_seed"], 2027)
             self.assertEqual(config["feature_names"], list(experiment.PRIMARY_FEATURES))
             self.assertEqual(config["split_assignments_sha256"], split_digest)
             self.assertEqual(config["architecture"], "two-hidden-layer self-only MLP; no graph message passing")
