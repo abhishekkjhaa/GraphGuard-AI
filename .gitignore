@@ -59,3 +59,6 @@ desktop.ini
 
 # Imported and generated AMLSim 90-epoch MLP convergence artifacts.
 /reports/amlsim_v2_self_only_mlp_convergence_90_seed2027/
+
+# Imported and generated AMLSim 90-epoch multi-seed robustness artifacts.
+/reports/amlsim_mlp_multiseed_robustness_seed2027_ingested*/
